@@ -17,6 +17,8 @@ export type SiteDeclared =
       ways: Array<{ key: DeclaredWay; label: string }>;
       /** Said when the file sets `web.disabled`: it asks assistants not to browse (spec 6). Null otherwise. */
       webDisabledText: string | null;
+      /** Said when the file lists UCP Ask without the UCP extension (see ucpWithoutExtension). Null otherwise. */
+      ucpText: string | null;
     };
 
 export interface SiteRow {
@@ -47,7 +49,7 @@ export type SitesView =
   | { kind: "empty" }
   | {
       kind: "list";
-      /** The rows the filter keeps, in Ora's order. */
+      /** The rows the filter keeps, newest first. */
       rows: SiteRow[];
       /** Every row, before the filter. */
       total: number;
@@ -96,6 +98,16 @@ function hasWay(declared: Declared, way: DeclaredWay): boolean {
   }
 }
 
+/**
+ * True when the file lists UCP Ask as a conversation protocol but not the
+ * UCP extension at version 1, so assistants won't use UCP Ask (UCP extension
+ * 3 and 5; Ora's row T0-39). `extensions` names only extensions listed at a
+ * version assistants use.
+ */
+export function ucpWithoutExtension(declared: Declared): boolean {
+  return declared.conversation_protocols.includes("ucp") && !declared.extensions.includes("ucp");
+}
+
 /** The ways in a declared block lists, in the order the pages show them. */
 export function declaredWays(declared: Declared | null): DeclaredWay[] {
   return declared ? DECLARED_WAYS.filter((way) => hasWay(declared, way)) : [];
@@ -110,25 +122,35 @@ function siteDeclared(declared: Declared | null, t: SitesContent): SiteDeclared 
     oldVersion: isDraftVersion(version),
     ways: declaredWays(declared).map((key) => ({ key, label: t.ways[key] })),
     webDisabledText: declared.web_disabled ? t.webDisabled : null,
+    ucpText: ucpWithoutExtension(declared) ? t.ucpWithoutExtension : null,
   };
 }
 
-/** Rows in the order Ora sent them: most recently seen first. A row whose date cannot be read is left out. */
+/**
+ * Rows newest first by the date each site was first seen, the date the row
+ * shows; sites first seen at the same moment go by domain. Ora sends the
+ * list by `last_seen`, so the order is set here. A row whose date cannot be
+ * read is left out.
+ */
 export function buildSiteRows(sites: readonly Site[], t: SitesContent = content.pages.sites): SiteRow[] {
-  const rows: SiteRow[] = [];
+  const dated: Array<{ time: number; row: SiteRow }> = [];
   for (const site of sites) {
     const seen = formatFirstSeen(site.first_seen);
     if (!seen) continue;
-    rows.push({
-      domain: site.domain,
-      isoDate: seen.isoDate,
-      firstSeen: seen.text,
-      href: `/audit/${encodeURIComponent(site.domain)}`,
-      declared: siteDeclared(site.declared, t),
-      wayKeys: declaredWays(site.declared),
+    dated.push({
+      time: Date.parse(site.first_seen),
+      row: {
+        domain: site.domain,
+        isoDate: seen.isoDate,
+        firstSeen: seen.text,
+        href: `/audit/${encodeURIComponent(site.domain)}`,
+        declared: siteDeclared(site.declared, t),
+        wayKeys: declaredWays(site.declared),
+      },
     });
   }
-  return rows;
+  dated.sort((a, b) => b.time - a.time || (a.row.domain < b.row.domain ? -1 : a.row.domain > b.row.domain ? 1 : 0));
+  return dated.map(({ row }) => row);
 }
 
 type QueryValue = string | string[] | undefined;

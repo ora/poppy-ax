@@ -55,6 +55,7 @@ describe("buildSiteRows", () => {
             { key: "browser_join", label: "Browser join" },
           ],
           webDisabledText: null,
+          ucpText: null,
         },
         wayKeys: ["mcp", "openapi", "company_agent", "website", "browser_join"],
       },
@@ -69,9 +70,23 @@ describe("buildSiteRows", () => {
     ]);
   });
 
-  it("keeps the order Ora sent", () => {
-    const sites: Site[] = [site("b.test", null, "2026-10-02T00:00:00Z"), site("a.test", null, "2026-10-05T00:00:00Z")];
-    expect(buildSiteRows(sites).map((row) => row.domain)).toEqual(["b.test", "a.test"]);
+  it("puts the newest first by the date first seen, whatever order Ora sent", () => {
+    const sites: Site[] = [
+      // Ora sends the list by last_seen: this one was seen again most recently.
+      { ...site("old.test", null, "2026-10-02T00:00:00Z"), last_seen: "2026-12-01T00:00:00Z" },
+      site("new.test", null, "2026-10-05T00:00:00Z"),
+      site("middle.test", null, "2026-10-04T12:00:00Z"),
+    ];
+    expect(buildSiteRows(sites).map((row) => row.domain)).toEqual(["new.test", "middle.test", "old.test"]);
+  });
+
+  it("orders the time, not only the day, and breaks ties by domain", () => {
+    const sites: Site[] = [
+      site("b.test", null, "2026-10-05T08:00:00Z"),
+      site("c.test", null, "2026-10-05T09:00:00Z"),
+      site("a.test", null, "2026-10-05T08:00:00Z"),
+    ];
+    expect(buildSiteRows(sites).map((row) => row.domain)).toEqual(["c.test", "a.test", "b.test"]);
   });
 
   it("uses the UTC day, not the local one", () => {
@@ -84,7 +99,8 @@ describe("buildSiteRows", () => {
   });
 
   it("flags a 0.x file in plain words, and says when a file gives no valid version", () => {
-    const [draft, unknown, none] = buildSiteRows([
+    // Same date, so the rows come back by domain: draft, none, unknown.
+    const [draft, none, unknown] = buildSiteRows([
       site("draft.test", { protocol_version: "0.3", website: true }),
       site("unknown.test", { protocol_version: null }),
       site("none.test", {}),
@@ -95,6 +111,7 @@ describe("buildSiteRows", () => {
       oldVersion: true,
       ways: [{ key: "website", label: "Website" }],
       webDisabledText: null,
+      ucpText: null,
     });
     expect(unknown?.declared).toMatchObject({ versionText: t.noVersion, oldVersion: false });
     expect(none?.declared).toMatchObject({ versionText: "Version 1.0", oldVersion: false, ways: [] });
@@ -121,6 +138,19 @@ describe("what a row says about browsing", () => {
       site("ucp.test", { conversation_protocols: ["ucp"] }),
     ]);
     expect(rows.map((row) => row.wayKeys)).toEqual([["company_agent"], ["company_agent"]]);
+  });
+});
+
+describe("UCP Ask without the UCP extension", () => {
+  it("is flagged on the row when the file lists UCP Ask but not the extension", () => {
+    const [flagged, fine, poppy] = buildSiteRows([
+      site("a.test", { conversation_protocols: ["poppy", "ucp"], extensions: ["operations"] }),
+      site("b.test", { conversation_protocols: ["ucp"], extensions: ["ucp"] }),
+      site("c.test", { conversation_protocols: ["poppy"], extensions: [] }),
+    ]);
+    expect(flagged?.declared).toMatchObject({ ucpText: t.ucpWithoutExtension });
+    expect(fine?.declared).toMatchObject({ ucpText: null });
+    expect(poppy?.declared).toMatchObject({ ucpText: null });
   });
 });
 
@@ -168,7 +198,7 @@ describe("filterSiteRows", () => {
 
   it("matches part of the domain", () => {
     expect(domains({ q: "example.org", cap: null })).toEqual(["bank.example.org"]);
-    expect(domains({ q: "example", cap: null })).toEqual(["shop.example.com", "bank.example.org", "unknown.example.net"]);
+    expect(domains({ q: "example", cap: null })).toEqual(["bank.example.org", "shop.example.com", "unknown.example.net"]);
     expect(domains({ q: "nothing-like-it", cap: null })).toEqual([]);
   });
 

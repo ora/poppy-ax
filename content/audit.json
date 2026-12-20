@@ -121,6 +121,11 @@
       "ucp": "UCP Ask"
     },
     "conversationJoin": " or ",
+    "ucpWithoutExtension": {
+      "text": "UCP Ask works only when the file also lists the UCP extension at version 1. This file doesn't, so assistants won't use UCP Ask.",
+      "specText": "UCP extension 5",
+      "href": "https://personalagentprotocol.org/docs/1.0/extensions/ucp#conversations"
+    },
     "extensions": {
       "label": "Extensions",
       "text": "It also lists these extensions: {names}.",
@@ -131,7 +136,7 @@
       "browser-control": "browser control",
       "disclosures": "disclosures",
       "links": "links",
-      "mediated-sign-in": "mediated sign-in",
+      "mediated-sign-in": "mediated sign-in (Transitional)",
       "operations": "operations",
       "ucp": "UCP"
     },

@@ -142,6 +142,11 @@ export function Offers({ view }: { view: ResultView }) {
               <p className="offers__text">
                 {item.text} (<a href={item.specUrl}>{item.specText}</a>)
               </p>
+              {item.warning && (
+                <p className="offers__warning">
+                  {item.warning.text} (<a href={item.warning.specUrl}>{item.warning.specText}</a>)
+                </p>
+              )}
             </li>
           ))}
         </ul>

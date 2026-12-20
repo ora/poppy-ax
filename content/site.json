@@ -69,9 +69,9 @@
     "sites": {
       "title": "Sites",
       "heading": "Sites that publish a Poppy file",
-      "lede": "Every site Ora has seen publishing the protocol's public file, with the date it was first seen. Pick one to see its result.",
-      "description": "Every domain Ora has seen publishing a Poppy file, with the date it was first seen and a link to its result.",
-      "order": "Most recently seen first.",
+      "lede": "Every site Ora has seen publishing the protocol's public file, with what that file says the site offers and the date it was first seen. Pick one to see its result.",
+      "description": "Every domain Ora has seen publishing a Poppy file, with what the file says it offers, the date it was first seen and a link to its result.",
+      "order": "Newest first, by the date each site was first seen.",
       "listLabel": "Sites that publish a Poppy file",
       "firstSeen": "First seen",
       "resultLinkText": "See result",
@@ -114,6 +114,7 @@
         "task_coverage": "Task list"
       },
       "webDisabled": "Asks assistants not to browse its website",
+      "ucpWithoutExtension": "Lists UCP Ask without the UCP extension, so assistants won't use it",
       "version": "Version {version}",
       "noVersion": "No valid version",
       "oldVersion": "An older draft. An assistant built for 1.0 won't use this file.",

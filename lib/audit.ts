@@ -10,7 +10,7 @@ import {
   type SummaryResult,
 } from "@/lib/ora/types";
 import { rowContent } from "@/lib/rows";
-import { declaredWays, isDraftVersion } from "@/lib/sites";
+import { declaredWays, isDraftVersion, ucpWithoutExtension } from "@/lib/sites";
 import { fill } from "@/lib/template";
 import { fixFirst, headline, type Headline, type HeadlineKind } from "@/lib/verdict";
 
@@ -182,6 +182,8 @@ export interface OfferItem {
   text: string;
   specText: string;
   specUrl: string;
+  /** A problem with what the file lists, in one sentence with its own spec link, or null. */
+  warning: { text: string; specText: string; specUrl: string } | null;
 }
 
 export interface OffersView {
@@ -219,18 +221,31 @@ export function offersView(summary: Summary, content: AuditContent = auditConten
     // not to browse. A file with no web object says nothing about browsing.
     if (key === "website" && declared.web_disabled) {
       const w = t.webDisabled;
-      items.push({ key: "web_disabled", label: w.label, text: w.text, specText: w.specText, specUrl: w.href });
+      items.push({ key: "web_disabled", label: w.label, text: w.text, specText: w.specText, specUrl: w.href, warning: null });
       continue;
     }
     if (!ways.includes(key)) continue;
     const item = t.items[key];
     const text = key === "company_agent" ? fill(item.text, { protocols }) : item.text;
-    items.push({ key, label: item.label, text, specText: item.specText, specUrl: item.href });
+    // UCP Ask without the UCP extension at version 1: assistants won't use it (Ora's row T0-39).
+    const u = t.ucpWithoutExtension;
+    const warning =
+      key === "company_agent" && ucpWithoutExtension(declared)
+        ? { text: u.text, specText: u.specText, specUrl: u.href }
+        : null;
+    items.push({ key, label: item.label, text, specText: item.specText, specUrl: item.href, warning });
   }
   if (declared.extensions.length > 0) {
     const names = declared.extensions.map((name) => t.extensionNames[name]).join(", ");
     const e = t.extensions;
-    items.push({ key: "extensions", label: e.label, text: fill(e.text, { names }), specText: e.specText, specUrl: e.href });
+    items.push({
+      key: "extensions",
+      label: e.label,
+      text: fill(e.text, { names }),
+      specText: e.specText,
+      specUrl: e.href,
+      warning: null,
+    });
   }
   return {
     versionText,

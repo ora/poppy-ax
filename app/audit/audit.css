@@ -353,6 +353,12 @@
   color: var(--color-ink-muted);
 }
 
+.offers__warning {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-poppy);
+  font-weight: 700;
+}
+
 /* What to fix first */
 
 .fix-list {

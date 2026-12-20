@@ -355,7 +355,9 @@ describe("What does it offer assistants?", () => {
     expect(offers?.items.find((item) => item.key === "company_agent")?.text).toBe(
       "It lists its own AI agent, which an assistant can talk with through a Poppy conversation.",
     );
-    expect(offers?.items.at(-1)?.text).toBe("It also lists these extensions: mediated sign-in.");
+    // The 1.0 Extensions page marks Mediated Sign-In as Transitional.
+    expect(offers?.items.at(-1)?.text).toBe("It also lists these extensions: mediated sign-in (Transitional).");
+    expect(offers?.items.every((item) => item.warning === null)).toBe(true);
     expect(offers?.noneText).toBeNull();
   });
 
@@ -369,6 +371,20 @@ describe("What does it offer assistants?", () => {
       "It lists its own AI agent, which an assistant can talk with through a Poppy conversation or UCP Ask.",
     );
     expect(agent([])).toBeUndefined();
+  });
+
+  it("warns under the company agent when the file lists UCP Ask without the UCP extension", () => {
+    const agent = (declared: Partial<Declared>) =>
+      offersView(withDeclared(failing, declared))?.items.find((item) => item.key === "company_agent");
+    expect(agent({ conversation_protocols: ["poppy", "ucp"], extensions: ["mediated-sign-in"] })?.warning).toEqual({
+      text: auditContent.offers.ucpWithoutExtension.text,
+      specText: "UCP extension 5",
+      specUrl: "https://personalagentprotocol.org/docs/1.0/extensions/ucp#conversations",
+    });
+    expect(agent({ conversation_protocols: ["ucp"], extensions: ["ucp"] })?.warning).toBeNull();
+    expect(agent({ conversation_protocols: ["poppy"], extensions: [] })?.warning).toBeNull();
+    const html = render(withDeclared(failing, { conversation_protocols: ["ucp"], extensions: [] }));
+    expect(html).toContain('class="offers__warning"');
   });
 
   it("says a disabled website asks assistants not to browse, in the website's place", () => {
@@ -461,6 +477,7 @@ describe("What does it offer assistants?", () => {
       auditContent.offers.version.href,
       auditContent.offers.extensions.href,
       auditContent.offers.webDisabled.href,
+      auditContent.offers.ucpWithoutExtension.href,
       ...Object.values(auditContent.offers.items).map((item) => item.href),
     ];
     for (const url of urls) {
