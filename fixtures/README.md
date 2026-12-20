@@ -9,7 +9,17 @@ On 10 October 2026 (UTC) we ran a local Ora instance and called its public API w
 - `example.com`, `poppy-receiver.roundtrip.workers.dev` and `example.org` were scanned live through the scan stream.
 - The four test sites (failing P0, timeout, unreachable, owner opt-out) cannot be scanned live, so Ora stored scans for them that it had built from recorded responses. We then read their summaries through the same public API.
 
-Each file is the response body as Ora returned it, pretty-printed. We changed only the test-site names below. No other value was edited, and no local URL was left in.
+Each file is the response body as Ora returned it, pretty-printed. We changed only the test-site names below, and added the `declared` field described next. No other value was edited, and no local URL was left in.
+
+## The `declared` field
+
+On 20 December 2026 we added `declared` (see [ORA_API.md](../ORA_API.md#what-a-file-declares)) to every summary and to `sites.json` by hand, ahead of Ora's change that adds it, because no fixture was captured with it. We filled it in only where the recorded rows show what the file declares, and wrote `null` everywhere else rather than guess:
+
+- `summary-owner-opt-out.json`: read from its rows. T0-04 notes `protocol_version 1.0`; T0-17 and T0-18 note an OpenAPI entry and an MCP entry at `/mcp`, and T0-08 notes every URL is https (`openapi` and `mcp`); T0-15 notes one agent protocol, T1-03 targets its Poppy conversation events endpoint and T0-39 notes no `ucp` entry (`conversation_protocols` is `["poppy"]`); T0-06 lists `web` and T0-24 notes that `web.disabled` is not set (`website` true, `web_disabled` false); T1-07 and T1-15 target `/poppy/browser-session` (`browser_join`); T0-37 notes no tasks block (`task_coverage` is false); T0-19 notes `extensions: mediated-sign-in` and T0-14 its well formed version 1.
+- `summary-failing-p0.json` and `summary-timeout.json`: `null`. Their rows do not show whether the file lists a browser join or what its agent protocol is.
+- `summary-demo-receiver.json`: `null`. Its rows show the version (`"0.1"`) and the interfaces, but not which APIs or agent protocols the file lists.
+- `summary-not-set-up.json` and `summary-unreachable.json`: `null`, as Ora answers when it found no usable `poppy.json`.
+- `sites.json`: the demo receiver's entry is `null`. We also added an entry for `opt-out.example.com`, with the block above and its summary's `last_run` as both dates, so the page shows a row with a declared block. It is fixture data only: Ora never lists test domains.
 
 ## Domain names
 
@@ -33,8 +43,8 @@ These names are made up; Ora never scanned them. `example.com` in `summary-not-s
 | `summary-failing-p0.json` | summary for `failing-p0.example.com` | Verdict `problems`: T0-11 (P0) fails, and T0-34 (P2) fails as a warning. No probe round yet, so every Tier 1 row is `not_tested`. |
 | `summary-timeout.json` | summary for `timeout.example.com` | Verdict `working` with the issuer-metadata rows (T0-09 to T0-12, T0-22, T0-26, T0-28, T0-34 to T0-36, T0-38, ADV-PKCE) `not_tested`, reason `timeout`. |
 | `summary-unreachable.json` | summary for `unreachable.example.com` | Verdict `unreachable`: `poppy.json` never answered, so every Tier 0 and Tier 1 row is `not_tested`, reason `timeout`. |
-| `summary-owner-opt-out.json` | summary for `opt-out.example.com` | Verdict `working`; the owner turned active probes off, so T1-01, T1-03, T1-05, T1-07, T1-15 and T1-16 are `not_tested`, reason `owner_opt_out`. T0-34 (P2) fails as a warning. |
-| `sites.json` | `GET /api/pap/v1/sites` | The sites list at capture time: one site. Test domains are never listed. |
+| `summary-owner-opt-out.json` | summary for `opt-out.example.com` | Verdict `working`; the owner turned active probes off, so T1-01, T1-03, T1-05, T1-07, T1-15 and T1-16 are `not_tested`, reason `owner_opt_out`. T0-34 (P2) fails as a warning. The only summary with a `declared` block. |
+| `sites.json` | `GET /api/pap/v1/sites` | The sites list at capture time: one site, with `declared` null. Test domains are never listed: the first entry, `opt-out.example.com`, was added by hand (see above). |
 | `catalog.json` | `GET /pap/catalog.json` | The full check catalog: 50 rows (40 in Tier 0, 10 in Tier 1, none in the planned tiers), with `spec_version`, `draft`, `tier1_policy` and a `pass_when` on every row. |
 | `scan-in-progress.sse` | `GET /api/scan/stream?domain=example.org&activeProbes=1` | The first 131 frames of a live scan, up to the tenth `check_complete`. The stream had 279 frames and ended with `scan_complete`. |
 | `errors/not-scanned.json` | summary for a domain Ora has not scanned | 404 |

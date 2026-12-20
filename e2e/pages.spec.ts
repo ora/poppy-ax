@@ -51,6 +51,29 @@ test.describe("without JavaScript", () => {
     await expect(verdictOf(page)).toHaveText("Not yet");
   });
 
+  test("the /sites filter works as a plain form", async ({ page }) => {
+    await page.goto("/sites");
+    await page.getByLabel("Its file lists", { exact: true }).selectOption("mcp");
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
+    await expect(page).toHaveURL(/\/sites\?q=&cap=mcp$/);
+    await expect(page.locator(".sites__count")).toContainText("1 of 2 sites");
+    await expect(page.locator(".sites__list .sites__domain")).toHaveText(["opt-out.example.com"]);
+    await expect(page.getByLabel("Its file lists", { exact: true })).toHaveValue("mcp");
+
+    await page.getByLabel("Domain contains").fill("Roundtrip");
+    await page.getByLabel("Its file lists", { exact: true }).selectOption("");
+    await page.getByLabel("Domain contains").press("Enter");
+    await expect(page.locator(".sites__list .sites__domain")).toHaveText(["poppy-receiver.roundtrip.workers.dev"]);
+    await expect(page.getByLabel("Domain contains")).toHaveValue("roundtrip");
+
+    await page.goto("/sites?q=no-such-site");
+    await expect(page.locator(".sites__count")).toContainText("0 of 2 sites");
+    await expect(page.getByText("No site in the list matches.")).toBeVisible();
+    await page.getByRole("link", { name: "Show every site" }).click();
+    await expect(page).toHaveURL(/\/sites$/);
+    await expect(page.locator(".sites__count")).toHaveText("2 sites");
+  });
+
   test("a refused address comes back home with its message", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("Is a site ready for Poppy?").fill("127.0.0.1");
@@ -193,6 +216,40 @@ test.describe("result pages", () => {
     await expect(page.locator(".unmeasured")).toContainText("Why: the owner turned off active checks.");
   });
 
+  test("owner opt-out: what its file declares comes before what to fix", async ({ page }) => {
+    await page.goto("/audit/opt-out.example.com");
+    const offers = page.locator("section[aria-labelledby='offers']");
+    await expect(offers.getByRole("heading", { name: "What does it offer assistants?" })).toBeVisible();
+    await expect(offers).toContainText("the checks below say whether it does");
+    await expect(offers).toContainText("Its file declares Poppy version 1.0.");
+    const items = offers.locator(".offers__label");
+    await expect(items).toHaveText([
+      "MCP server",
+      "HTTP API (OpenAPI)",
+      "Company agent",
+      "Website",
+      "Browser join",
+      "Extensions",
+    ]);
+    await expect(offers.getByRole("link", { name: "spec 8" })).toHaveAttribute(
+      "href",
+      "https://personalagentprotocol.org/docs/1.0/spec#conversations",
+    );
+    const before = await page.evaluate(() => {
+      const offersTitle = document.getElementById("offers");
+      const fixTitle = document.getElementById("fix-first");
+      return offersTitle && fixTitle ? offersTitle.compareDocumentPosition(fixTitle) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
+    });
+    expect(before).toBeTruthy();
+  });
+
+  test("what a file offers is left out when nothing is recorded or no file was found", async ({ page }) => {
+    for (const domain of ["poppy-receiver.roundtrip.workers.dev", "failing-p0.example.com", "example.com", "unreachable.example.com"]) {
+      await page.goto(`/audit/${domain}`);
+      await expect(page.getByRole("heading", { name: "What does it offer assistants?" }), domain).toHaveCount(0);
+    }
+  });
+
   test("what wasn't checked is left out when this run measured every must-fix and should-fix check", async ({ page }) => {
     for (const domain of ["poppy-receiver.roundtrip.workers.dev", "failing-p0.example.com", "example.com"]) {
       await page.goto(`/audit/${domain}`);
@@ -309,8 +366,26 @@ test.describe("setup and sites", () => {
     const row = page.locator(".sites__row", { hasText: "poppy-receiver.roundtrip.workers.dev" });
     await expect(row).toBeVisible();
     await expect(row.getByRole("link")).toHaveAttribute("href", "/audit/poppy-receiver.roundtrip.workers.dev");
-    await expect(page.locator(".sites__order")).toHaveText("Most recently seen first.");
+    await expect(page.locator(".sites__order")).toHaveText("Newest first, by the date each site was first seen.");
     await expect(page.getByRole("link", { name: "ARC" })).toHaveAttribute("href", "https://www.arcreport.ai/protocols/pap");
+  });
+
+  test("/sites shows what each file declares, or that nothing is recorded yet", async ({ page }) => {
+    await page.goto("/sites");
+    await expect(page.locator(".sites__count")).toHaveText("2 sites");
+    const rows = page.locator(".sites__list > li");
+    await expect(rows.locator(".sites__domain")).toHaveText(["opt-out.example.com", "poppy-receiver.roundtrip.workers.dev"]);
+    const declared = rows.nth(0);
+    await expect(declared.locator(".sites__version")).toHaveText("Version 1.0");
+    await expect(declared.getByRole("list", { name: "What its file lists" }).getByRole("listitem")).toHaveText([
+      "MCP",
+      "HTTP API (OpenAPI)",
+      "Company agent",
+      "Website",
+      "Browser join",
+    ]);
+    await expect(rows.nth(1)).toContainText("Not recorded yet");
+    await expect(page.getByText("That is what the file declares, not proof that it works.")).toBeVisible();
   });
 
   test("/learn explains Poppy, with the alias line and a way to set it up", async ({ page }) => {

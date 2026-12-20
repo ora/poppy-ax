@@ -493,5 +493,6 @@
     }
   ],
   "probed_at": null,
-  "report_url": "https://ora.ai/pap/failing-p0.example.com"
+  "report_url": "https://ora.ai/pap/failing-p0.example.com",
+  "declared": null
 }

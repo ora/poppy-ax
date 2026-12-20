@@ -115,6 +115,46 @@ function ProfileDetails({ view }: { view: ResultView }) {
   );
 }
 
+/**
+ * What the domain's poppy.json says it offers. Declarations, not checks: the
+ * sections below say whether they work. Nothing at all when there is no file
+ * to describe.
+ */
+export function Offers({ view }: { view: ResultView }) {
+  const offers = view.offers;
+  if (!offers) return null;
+  const s = t.offers;
+  return (
+    <section className="audit__section" aria-labelledby="offers">
+      <h2 id="offers" className="audit__section-title">
+        {s.question}
+      </h2>
+      <p className="audit__intro">{s.intro}</p>
+      <p className="offers__version" data-old={offers.oldVersion ? "true" : undefined}>
+        {offers.versionText} (<a href={offers.versionSpecUrl}>{offers.versionSpecText}</a>)
+      </p>
+      {offers.noneText && <p className="audit__plain">{offers.noneText}</p>}
+      {offers.items.length > 0 && (
+        <ul className="offers" role="list" aria-label={s.listLabel}>
+          {offers.items.map((item) => (
+            <li key={item.key} className="offers__item">
+              <p className="offers__label">{item.label}</p>
+              <p className="offers__text">
+                {item.text} (<a href={item.specUrl}>{item.specText}</a>)
+              </p>
+              {item.warning && (
+                <p className="offers__warning">
+                  {item.warning.text} (<a href={item.warning.specUrl}>{item.warning.specText}</a>)
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function FixFirst({ view }: { view: ResultView }) {
   const s = t.fixFirst;
   const invitation = t.verdict.invitation;
@@ -237,6 +277,7 @@ export function AuditResult({ view }: { view: ResultView }) {
         copy={progressCopy}
       />
       <PassingLine view={view} />
+      <Offers view={view} />
       <FixFirst view={view} />
       <NotChecked view={view} />
       <p className="audit__report">

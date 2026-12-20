@@ -1,6 +1,16 @@
 import auditText from "@/content/audit.json";
-import type { Catalog, CountKey, OutcomeCounts, Severity, Summary, SummaryResult } from "@/lib/ora/types";
+import {
+  DECLARED_WAYS,
+  type Catalog,
+  type CountKey,
+  type DeclaredWay,
+  type OutcomeCounts,
+  type Severity,
+  type Summary,
+  type SummaryResult,
+} from "@/lib/ora/types";
 import { rowContent } from "@/lib/rows";
+import { declaredWays, isDraftVersion, ucpWithoutExtension } from "@/lib/sites";
 import { fill } from "@/lib/template";
 import { fixFirst, headline, type Headline, type HeadlineKind } from "@/lib/verdict";
 
@@ -163,6 +173,90 @@ export function fixRows(summary: Summary, catalog: Catalog): FixRow[] {
   });
 }
 
+// ---- What it offers -------------------------------------------------------------
+
+export interface OfferItem {
+  key: DeclaredWay | "web_disabled" | "extensions";
+  label: string;
+  /** One plain sentence: what the file lists. */
+  text: string;
+  specText: string;
+  specUrl: string;
+  /** A problem with what the file lists, in one sentence with its own spec link, or null. */
+  warning: { text: string; specText: string; specUrl: string } | null;
+}
+
+export interface OffersView {
+  /** One sentence on the version the file declares. */
+  versionText: string;
+  /** True for a 0.x file, which a 1.0 assistant won't use (spec 3.4). */
+  oldVersion: boolean;
+  versionSpecText: string;
+  versionSpecUrl: string;
+  /** The ways in the file lists (a disabled website in the website's place), then its extensions when it lists any. */
+  items: OfferItem[];
+  /** Said instead of the list when the file lists no way in. */
+  noneText: string | null;
+}
+
+/**
+ * What the domain's poppy.json declares, for "What does it offer
+ * assistants?". Only when Ora recorded it and the verdict means a file was
+ * found (problems or working): a not set up, unreachable or not checked
+ * result has no file to describe. These are what the file says, not checks.
+ */
+export function offersView(summary: Summary, content: AuditContent = auditContent): OffersView | null {
+  const declared = summary.declared;
+  if (!declared || (summary.verdict !== "problems" && summary.verdict !== "working")) return null;
+  const t = content.offers;
+  const version = declared.protocol_version;
+  const oldVersion = isDraftVersion(version);
+  const versionText =
+    version === null ? t.version.none : fill(oldVersion ? t.version.old : t.version.current, { version });
+  const ways = declaredWays(declared);
+  const protocols = declared.conversation_protocols.map((name) => t.conversationNames[name]).join(t.conversationJoin);
+  const items: OfferItem[] = [];
+  for (const key of DECLARED_WAYS) {
+    // A website the file disables is said in its place: it asks assistants
+    // not to browse. A file with no web object says nothing about browsing.
+    if (key === "website" && declared.web_disabled) {
+      const w = t.webDisabled;
+      items.push({ key: "web_disabled", label: w.label, text: w.text, specText: w.specText, specUrl: w.href, warning: null });
+      continue;
+    }
+    if (!ways.includes(key)) continue;
+    const item = t.items[key];
+    const text = key === "company_agent" ? fill(item.text, { protocols }) : item.text;
+    // UCP Ask without the UCP extension at version 1: assistants won't use it (Ora's row T0-39).
+    const u = t.ucpWithoutExtension;
+    const warning =
+      key === "company_agent" && ucpWithoutExtension(declared)
+        ? { text: u.text, specText: u.specText, specUrl: u.href }
+        : null;
+    items.push({ key, label: item.label, text, specText: item.specText, specUrl: item.href, warning });
+  }
+  if (declared.extensions.length > 0) {
+    const names = declared.extensions.map((name) => t.extensionNames[name]).join(", ");
+    const e = t.extensions;
+    items.push({
+      key: "extensions",
+      label: e.label,
+      text: fill(e.text, { names }),
+      specText: e.specText,
+      specUrl: e.href,
+      warning: null,
+    });
+  }
+  return {
+    versionText,
+    oldVersion,
+    versionSpecText: t.version.specText,
+    versionSpecUrl: t.version.href,
+    items,
+    noneText: ways.length === 0 ? t.none : null,
+  };
+}
+
 export interface ResultView {
   domain: string;
   headline: Headline;
@@ -187,6 +281,8 @@ export interface ResultView {
   /** The one line to Ora's agent-readiness audit, after "Working" only. */
   passingLine: boolean;
   checkAgain: CheckAgain;
+  /** What the domain's poppy.json declares, or null when there is nothing to show. */
+  offers: OffersView | null;
 }
 
 function fixFirstEmpty(kind: HeadlineKind, summary: Summary, content: AuditContent): string {
@@ -236,6 +332,7 @@ export function buildResultView(
     // Ora does not serve a result it could not check from its cache, so a
     // not_checked result can be checked again at once.
     checkAgain: summary.verdict === "not_checked" ? { available: true, availableAt: null } : checkAgain(summary.last_run, now),
+    offers: offersView(summary, content),
   };
 }
 

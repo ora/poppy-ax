@@ -62,6 +62,7 @@ function summary(verdict: Verdict, rows: Row[]): Summary {
     rows,
     probed_at: null,
     report_url: "https://ora.ai/pap/example.com",
+    declared: null,
   };
 }
 

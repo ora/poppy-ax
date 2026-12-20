@@ -324,6 +324,41 @@
   color: var(--color-on-poppy);
 }
 
+/* What it offers: what the poppy.json declares */
+
+.offers__version {
+  max-width: var(--measure);
+}
+
+.offers__version[data-old="true"] {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-poppy);
+  font-weight: 700;
+}
+
+.offers {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: var(--measure);
+}
+
+.offers__label {
+  font-weight: 700;
+}
+
+.offers__text {
+  color: var(--color-ink-muted);
+}
+
+.offers__warning {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-poppy);
+  font-weight: 700;
+}
+
 /* What to fix first */
 
 .fix-list {

@@ -61,6 +61,87 @@
     },
     "technical": "Technical details"
   },
+  "offers": {
+    "question": "What does it offer assistants?",
+    "intro": "This is what the site's Poppy file says it offers. A file can list something that doesn't work yet: the checks below say whether it does.",
+    "listLabel": "What its Poppy file lists",
+    "version": {
+      "current": "Its file declares Poppy version {version}.",
+      "old": "Its file declares version {version}, an older draft. An assistant built for 1.0 won't use this file.",
+      "none": "Its file gives no version an assistant can read.",
+      "specText": "spec 3.4",
+      "href": "https://personalagentprotocol.org/docs/1.0/spec#versions"
+    },
+    "items": {
+      "mcp": {
+        "label": "MCP server",
+        "text": "It lists an MCP server, where assistants can call its tools.",
+        "specText": "spec 7",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#apis"
+      },
+      "openapi": {
+        "label": "HTTP API (OpenAPI)",
+        "text": "It lists an HTTP API, described in an OpenAPI file, that assistants can call.",
+        "specText": "spec 7",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#apis"
+      },
+      "company_agent": {
+        "label": "Company agent",
+        "text": "It lists its own AI agent, which an assistant can talk with through {protocols}.",
+        "specText": "spec 8",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#conversations"
+      },
+      "website": {
+        "label": "Website",
+        "text": "It lists its website for assistants to use in a browser.",
+        "specText": "spec 6",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
+      },
+      "browser_join": {
+        "label": "Browser join",
+        "text": "An assistant's browser can join its session, so a person who signed in through the assistant stays signed in on the website.",
+        "specText": "spec 6",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
+      },
+      "task_coverage": {
+        "label": "Task list",
+        "text": "It lists an address that says which tasks it doesn't offer to assistants, and where to send feedback.",
+        "specText": "spec 9",
+        "href": "https://personalagentprotocol.org/docs/1.0/spec#task-coverage"
+      }
+    },
+    "webDisabled": {
+      "label": "Website",
+      "text": "It asks assistants not to use a browser on its website, and to use its own agent or APIs instead.",
+      "specText": "spec 6",
+      "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
+    },
+    "conversationNames": {
+      "poppy": "a Poppy conversation",
+      "ucp": "UCP Ask"
+    },
+    "conversationJoin": " or ",
+    "ucpWithoutExtension": {
+      "text": "UCP Ask works only when the file also lists the UCP extension at version 1. This file doesn't, so assistants won't use UCP Ask.",
+      "specText": "UCP extension 5",
+      "href": "https://personalagentprotocol.org/docs/1.0/extensions/ucp#conversations"
+    },
+    "extensions": {
+      "label": "Extensions",
+      "text": "It also lists these extensions: {names}.",
+      "specText": "spec 3.3",
+      "href": "https://personalagentprotocol.org/docs/1.0/spec#extensions"
+    },
+    "extensionNames": {
+      "browser-control": "browser control",
+      "disclosures": "disclosures",
+      "links": "links",
+      "mediated-sign-in": "mediated sign-in (Transitional)",
+      "operations": "operations",
+      "ucp": "UCP"
+    },
+    "none": "Its file lists no MCP server, HTTP API, company agent, website or task list."
+  },
   "fixFirst": {
     "question": "What do I fix first?",
     "intro": "The failed checks that matter most, must-fix first. Each one links the setup step that fixes it.",

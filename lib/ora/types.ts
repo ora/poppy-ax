@@ -57,6 +57,66 @@ export interface Row {
   note: string | null;
 }
 
+/**
+ * The protocol-owned extension names a `declared` block can list. Any other
+ * name Ora sends is dropped (lib/ora/guards.ts).
+ */
+export const DECLARED_EXTENSIONS = [
+  "browser-control",
+  "disclosures",
+  "links",
+  "mediated-sign-in",
+  "operations",
+  "ucp",
+] as const;
+
+export type DeclaredExtension = (typeof DECLARED_EXTENSIONS)[number];
+
+/**
+ * The conversation protocols a `declared` block can list: a Poppy
+ * conversation (spec 8.1) and UCP Ask (UCP extension, section 5). Any other
+ * name Ora sends is dropped.
+ */
+export const CONVERSATION_PROTOCOLS = ["poppy", "ucp"] as const;
+
+export type ConversationProtocol = (typeof CONVERSATION_PROTOCOLS)[number];
+
+/**
+ * What a site's poppy.json says it offers, as Ora read it from the file
+ * (ORA_API.md, `declared`). These are declarations in a public file, not
+ * connections anyone tested: the check rows say whether they work.
+ */
+export interface Declared {
+  /** The file's `protocol_version` when it is a canonical "major.minor" such as "1.0"; otherwise null. */
+  protocol_version: string | null;
+  /** `apis` has an `mcp` entry with an https url (spec 7). */
+  mcp: boolean;
+  /** `apis` has an `openapi` entry with an https url (spec 7). */
+  openapi: boolean;
+  /** The conversation protocols `agent.protocols` lists with an https endpoint, sorted. Any: the site has its own agent. */
+  conversation_protocols: ConversationProtocol[];
+  /** The file lists a `web` object (spec 3.1). No `web` object does not mean browsing is refused. */
+  website: boolean;
+  /** `web.disabled` is true: the site asks assistants not to browse it (spec 6). */
+  web_disabled: boolean;
+  /** Web not disabled, and an https `web.browser_session_endpoint` (spec 6). */
+  browser_join: boolean;
+  /** An https `tasks.endpoint`: the tasks it chose not to offer, skills and a feedback address (spec 9). */
+  task_coverage: boolean;
+  /** Protocol-owned extension names the file lists with a usable version, deduped and sorted. */
+  extensions: DeclaredExtension[];
+}
+
+/**
+ * The ways in the pages show and filter by, in this order. Each is read from
+ * a `declared` block by `declaredWays` in lib/sites.ts: `company_agent` when
+ * any conversation protocol is listed, `website` when a `web` object is
+ * listed and not disabled.
+ */
+export const DECLARED_WAYS = ["mcp", "openapi", "company_agent", "website", "browser_join", "task_coverage"] as const;
+
+export type DeclaredWay = (typeof DECLARED_WAYS)[number];
+
 /** The public summary for one domain. */
 export interface Summary {
   domain: string;
@@ -69,6 +129,8 @@ export interface Summary {
   /** ISO 8601 time of the last active probe, or null when none ran. */
   probed_at: string | null;
   report_url: string;
+  /** What the domain's poppy.json declares, or null when Ora has not recorded it or found no usable file. */
+  declared: Declared | null;
 }
 
 /** The request a check sends, when it sends one of its own. */
@@ -120,6 +182,8 @@ export interface Site {
   first_seen: string;
   /** ISO 8601 time of the latest scan that found it. */
   last_seen: string;
+  /** What its poppy.json declares, or null when Ora has not recorded it yet. */
+  declared: Declared | null;
 }
 
 /** The 400 codes the summary API answers for a domain it will not look up. */
