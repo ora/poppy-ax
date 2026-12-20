@@ -7,15 +7,19 @@
 // lib/verdict.ts, which falls back for it.
 
 import { normalizeDomain } from "@/lib/domain";
-import type {
-  Catalog,
-  CatalogRequest,
-  CatalogRow,
-  CountKey,
-  OutcomeCounts,
-  Row,
-  Site,
-  Summary,
+import {
+  DECLARED_EXTENSIONS,
+  DECLARED_WAYS,
+  type Catalog,
+  type CatalogRequest,
+  type CatalogRow,
+  type CountKey,
+  type Declared,
+  type DeclaredExtension,
+  type OutcomeCounts,
+  type Row,
+  type Site,
+  type Summary,
 } from "@/lib/ora/types";
 
 type Json = Record<string, unknown>;
@@ -77,6 +81,39 @@ function outcomeCounts(value: unknown): OutcomeCounts | null {
   return counts;
 }
 
+/** A canonical "major.minor" version, such as "1.0" or "0.3" (spec 3.4). */
+const CANONICAL_VERSION = /^\d{1,3}\.\d{1,3}$/;
+
+/**
+ * What a poppy.json declares, as ORA_API.md documents `declared`, or null.
+ * Optional: a missing or malformed block is null, and never rejects the
+ * summary or list around it. Every way in must be a real boolean. A version
+ * that is not canonical reads as null, and extensions keep only the
+ * protocol's own names, deduped and sorted. A browser join counts only with
+ * browsing, as the contract defines it.
+ */
+export function parseDeclared(value: unknown): Declared | null {
+  if (!isObject(value)) return null;
+  const { protocol_version: version, extensions } = value;
+  if (!isStringOrNull(version) || !Array.isArray(extensions)) return null;
+  const ways = {} as Record<(typeof DECLARED_WAYS)[number], boolean>;
+  for (const key of DECLARED_WAYS) {
+    const flag = value[key];
+    if (typeof flag !== "boolean") return null;
+    ways[key] = flag;
+  }
+  const known = new Set<DeclaredExtension>();
+  for (const name of extensions) {
+    if ((DECLARED_EXTENSIONS as readonly unknown[]).includes(name)) known.add(name as DeclaredExtension);
+  }
+  return {
+    protocol_version: version !== null && CANONICAL_VERSION.test(version) ? version : null,
+    ...ways,
+    browser_join: ways.browsing && ways.browser_join,
+    extensions: [...known].sort(),
+  };
+}
+
 function summaryRow(value: unknown): Row | null {
   if (!isObject(value)) return null;
   const { id, tier, level, severity, outcome, reason, note } = value;
@@ -128,6 +165,7 @@ export function parseSummary(value: unknown): Summary | null {
     rows: parsedRows,
     probed_at,
     report_url,
+    declared: parseDeclared(value.declared),
   };
 }
 
@@ -143,7 +181,7 @@ export function parseSites(value: unknown): Site[] | null {
     const { domain, first_seen, last_seen } = raw;
     if (!isText(domain) || !isText(first_seen) || !isText(last_seen)) return null;
     if (!isDomain(domain)) continue;
-    sites.push({ domain, first_seen, last_seen });
+    sites.push({ domain, first_seen, last_seen, declared: parseDeclared(raw.declared) });
   }
   return sites;
 }

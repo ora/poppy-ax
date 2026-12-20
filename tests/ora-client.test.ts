@@ -459,7 +459,8 @@ describe("network mode", () => {
     it("leaves out an entry whose domain is not a plain domain", async () => {
       const good = { domain: "example.com", first_seen: "2026-10-10T00:00:00Z", last_seen: "2026-10-10T00:00:00Z" };
       fetchMock.mockResolvedValue(json(200, { sites: [good, { ...good, domain: "evil.com/x" }] }));
-      expect(await getSites()).toEqual([good]);
+      // An entry with no `declared` block (an older Ora) reads as nothing recorded.
+      expect(await getSites()).toEqual([{ ...good, declared: null }]);
     });
 
     it("answers null for a 401, a missing field or a 500 after one retry", async () => {

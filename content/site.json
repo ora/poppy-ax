@@ -87,7 +87,37 @@
         "href": "https://www.arcreport.ai/protocols/pap",
         "after": "."
       },
-      "note": "This is not every site that publishes the file. Ora lists only the domains it has scanned."
+      "note": "This is not every site that publishes the file. Ora lists only the domains it has scanned.",
+      "declaredNote": "Each row shows what the site's Poppy file says it offers. That is what the file declares, not proof that it works. A site's result shows which checks passed.",
+      "filter": {
+        "label": "Filter the list",
+        "q": "Domain contains",
+        "cap": "Its file lists",
+        "capAny": "Anything",
+        "submit": "Filter",
+        "clear": "Show every site"
+      },
+      "count": {
+        "all": "{n} sites",
+        "allOne": "1 site",
+        "some": "{shown} of {total} sites",
+        "someOfOne": "{shown} of 1 site"
+      },
+      "noMatch": "No site in the list matches.",
+      "waysLabel": "What its file lists",
+      "ways": {
+        "mcp": "MCP",
+        "http_api": "HTTP API",
+        "company_agent": "Company agent",
+        "browsing": "Website",
+        "browser_join": "Browser join",
+        "tasks": "Tasks"
+      },
+      "version": "Version {version}",
+      "noVersion": "No valid version",
+      "oldVersion": "An older draft. An assistant built for 1.0 won't use this file.",
+      "noWays": "No way in listed",
+      "notRecorded": "Not recorded yet"
     }
   }
 }

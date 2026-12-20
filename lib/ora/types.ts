@@ -57,6 +57,38 @@ export interface Row {
   note: string | null;
 }
 
+/**
+ * The protocol-owned extension names a `declared` block can list. Any other
+ * name Ora sends is dropped (lib/ora/guards.ts).
+ */
+export const DECLARED_EXTENSIONS = [
+  "browser-control",
+  "disclosures",
+  "links",
+  "mediated-sign-in",
+  "operations",
+  "ucp",
+] as const;
+
+export type DeclaredExtension = (typeof DECLARED_EXTENSIONS)[number];
+
+/** The ways in a `declared` block reports, in the order the pages show them. */
+export const DECLARED_WAYS = ["mcp", "http_api", "company_agent", "browsing", "browser_join", "tasks"] as const;
+
+export type DeclaredWay = (typeof DECLARED_WAYS)[number];
+
+/**
+ * What a site's poppy.json says it offers, as Ora read it from the file
+ * (ORA_API.md, `declared`). These are declarations in a public file, not
+ * connections anyone tested: the check rows say whether they work.
+ */
+export interface Declared extends Record<DeclaredWay, boolean> {
+  /** The file's `protocol_version` when it is a plain "major.minor" such as "1.0"; otherwise null. */
+  protocol_version: string | null;
+  /** Protocol-owned extension names the file lists, deduped and sorted. */
+  extensions: DeclaredExtension[];
+}
+
 /** The public summary for one domain. */
 export interface Summary {
   domain: string;
@@ -69,6 +101,8 @@ export interface Summary {
   /** ISO 8601 time of the last active probe, or null when none ran. */
   probed_at: string | null;
   report_url: string;
+  /** What the domain's poppy.json declares, or null when Ora has not recorded it or found no usable file. */
+  declared: Declared | null;
 }
 
 /** The request a check sends, when it sends one of its own. */
@@ -120,6 +154,8 @@ export interface Site {
   first_seen: string;
   /** ISO 8601 time of the latest scan that found it. */
   last_seen: string;
+  /** What its poppy.json declares, or null when Ora has not recorded it yet. */
+  declared: Declared | null;
 }
 
 /** The 400 codes the summary API answers for a domain it will not look up. */

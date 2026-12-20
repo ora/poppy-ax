@@ -1,9 +1,27 @@
 {
   "sites": [
     {
+      "domain": "opt-out.example.com",
+      "first_seen": "2026-11-21T07:47:27.115Z",
+      "last_seen": "2026-11-21T07:47:27.115Z",
+      "declared": {
+        "protocol_version": "1.0",
+        "mcp": true,
+        "http_api": true,
+        "company_agent": true,
+        "browsing": true,
+        "browser_join": true,
+        "tasks": false,
+        "extensions": [
+          "mediated-sign-in"
+        ]
+      }
+    },
+    {
       "domain": "poppy-receiver.roundtrip.workers.dev",
       "first_seen": "2026-10-10T22:32:42.042Z",
-      "last_seen": "2026-10-10T23:51:40.290Z"
+      "last_seen": "2026-10-10T23:51:40.290Z",
+      "declared": null
     }
   ]
 }

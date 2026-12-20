@@ -493,5 +493,6 @@
     }
   ],
   "probed_at": null,
-  "report_url": "https://ora.ai/pap/poppy-receiver.roundtrip.workers.dev"
+  "report_url": "https://ora.ai/pap/poppy-receiver.roundtrip.workers.dev",
+  "declared": null
 }

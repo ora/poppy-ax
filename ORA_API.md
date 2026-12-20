@@ -136,7 +136,8 @@ The PAP result of the latest stored scan of one domain.
     { "id": "T0-04", "tier": 0, "level": "0", "severity": "P0", "outcome": "fail", "reason": null, "note": "Set protocol_version to \"1.0\", or list a 1.0 document on this host in supported_versions. No 1.0 agent uses a file that declares \"0.1\" (spec 3.4). Until November 2026 Ora graded each file by the draft it declares; Ora now grades every file by 1.0." }
   ],
   "probed_at": null,
-  "report_url": "https://ora.ai/pap/poppy-receiver.roundtrip.workers.dev"
+  "report_url": "https://ora.ai/pap/poppy-receiver.roundtrip.workers.dev",
+  "declared": null
 }
 ```
 
@@ -150,6 +151,7 @@ The PAP result of the latest stored scan of one domain.
 | `counts` | Rows per outcome, for each of `tier0`, `tier1`, `tier2a`, `tier2b` and `tier3`. All five tier keys and all five outcome keys are always present, zeros included. The catalog has no `2a`, `2b` or `3` rows, so those three are all zeros; Ora keeps the keys, and poppy.ax requires them. |
 | `rows` | One entry per catalog row, in catalog order (50 today). A row id that is no longer in the catalog is not listed, even when the stored scan has a result for it. Fields below. |
 | `report_url` | `https://ora.ai/pap/<domain>`, the full report. |
+| `declared` | What the domain's `poppy.json` says it offers, or `null`; see [What a file declares](#what-a-file-declares). Optional: an older Ora leaves it out, and poppy.ax reads a missing or malformed block as `null`. |
 
 Each row:
 
@@ -180,6 +182,38 @@ Errors have `cache-control: no-store` and a JSON body `{"error": "<code>"}`, exc
 | `404` | `not_scanned` | No PAP result is stored for the domain. Either Ora has never scanned it, or its last scan predates the PAP checks. Start a scan. |
 | `405` | none (empty body) | `POST`, `PUT`, `PATCH` or `DELETE` |
 | `500` | `internal_error` | Ora could not read the result. Retry once after 2 seconds, then show a failure. |
+
+## What a file declares
+
+`declared` appears on the summary (top level) and on every entry of the sites list. It is what the domain's `poppy.json` declares, as Ora read it from the file. These are declarations in a public file, not connections Ora tested: a file can list an MCP server that does not answer. The check rows say whether each part works. Ora is adding the field in December 2026 (from Ora's change set of December 2026, not yet captured live); none of the fixtures was recorded with it, so `fixtures/README.md` says how each fixture's value was filled in.
+
+It is `null` when no scan recorded it yet, or when Ora found no usable `poppy.json`. Otherwise it is this object:
+
+```json
+{
+  "protocol_version": "1.0",
+  "mcp": true,
+  "http_api": false,
+  "company_agent": true,
+  "browsing": true,
+  "browser_join": false,
+  "tasks": true,
+  "extensions": ["operations", "ucp"]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `protocol_version` | The file's `protocol_version`, only when it is a canonical `major.minor` such as `"1.0"` or `"0.3"`; otherwise `null`. A 1.0 assistant uses no 0.x file ([spec 3.4](https://personalagentprotocol.org/docs/1.0/spec#versions)). |
+| `mcp` | `apis` lists an entry of type `mcp` with a `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
+| `http_api` | `apis` lists an entry of type `openapi` with a `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
+| `company_agent` | `agent.protocols` lists a `poppy` conversation endpoint ([spec 8](https://personalagentprotocol.org/docs/1.0/spec#conversations)). |
+| `browsing` | The file has a `web` object and does not set `web.disabled` to `true` ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). |
+| `browser_join` | `browsing`, and `web.browser_session_endpoint` is listed ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). |
+| `tasks` | `tasks.endpoint` is listed ([spec 9](https://personalagentprotocol.org/docs/1.0/spec#task-coverage)). |
+| `extensions` | The protocol's own extension names the file lists, sorted: only `operations`, `mediated-sign-in`, `links`, `disclosures`, `ucp` and `browser-control`. |
+
+poppy.ax checks the block in `lib/ora/guards.ts` and never rejects a summary or a list because of it. A block that is not an object, has a way in that is not a real boolean, a `protocol_version` that is neither a string nor `null`, or `extensions` that is not a list, reads as `null`. A `protocol_version` string that is not canonical reads as `null`, any other extension name is dropped, the list is deduped and sorted, and `browser_join` counts only when `browsing` is `true`.
 
 ## Verdicts
 
@@ -219,7 +253,7 @@ Only `not_tested` rows carry a reason. Treat any reason not listed here as "not 
 
 ## `GET /api/pap/v1/sites`
 
-Hosts where a scan found a `poppy.json` that parses and whose `organization.domain` names the host itself (row T0-05 passes). No verdicts and no pass or fail data.
+Hosts where a scan found a `poppy.json` that parses and whose `organization.domain` names the host itself (row T0-05 passes). No verdicts and no pass or fail data, only what each file declares.
 
 `200`, `content-type: application/json`, `cache-control: private, max-age=300`:
 
@@ -229,7 +263,8 @@ Hosts where a scan found a `poppy.json` that parses and whose `organization.doma
     {
       "domain": "poppy-receiver.roundtrip.workers.dev",
       "first_seen": "2026-10-10T22:32:42.042Z",
-      "last_seen": "2026-10-10T23:51:40.290Z"
+      "last_seen": "2026-10-10T23:51:40.290Z",
+      "declared": null
     }
   ]
 }
@@ -240,6 +275,7 @@ Hosts where a scan found a `poppy.json` that parses and whose `organization.doma
 | `domain` | The host, stored as the summary stores it. |
 | `first_seen` | ISO 8601 UTC time a scan first found its `poppy.json`. |
 | `last_seen` | ISO 8601 UTC time of the latest scan that found it. |
+| `declared` | What its `poppy.json` declares, or `null` when no scan recorded it yet; see [What a file declares](#what-a-file-declares). Optional, as on the summary: a missing or malformed block reads as `null` and never drops the entry. Declarations, not verified connections. |
 
 How the list is built:
 

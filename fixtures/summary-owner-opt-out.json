@@ -493,5 +493,17 @@
     }
   ],
   "probed_at": null,
-  "report_url": "https://ora.ai/pap/opt-out.example.com"
+  "report_url": "https://ora.ai/pap/opt-out.example.com",
+  "declared": {
+    "protocol_version": "1.0",
+    "mcp": true,
+    "http_api": true,
+    "company_agent": true,
+    "browsing": true,
+    "browser_join": true,
+    "tasks": false,
+    "extensions": [
+      "mediated-sign-in"
+    ]
+  }
 }
