@@ -1,6 +1,16 @@
 import auditText from "@/content/audit.json";
-import type { Catalog, CountKey, OutcomeCounts, Severity, Summary, SummaryResult } from "@/lib/ora/types";
+import {
+  DECLARED_WAYS,
+  type Catalog,
+  type CountKey,
+  type DeclaredWay,
+  type OutcomeCounts,
+  type Severity,
+  type Summary,
+  type SummaryResult,
+} from "@/lib/ora/types";
 import { rowContent } from "@/lib/rows";
+import { isDraftVersion } from "@/lib/sites";
 import { fill } from "@/lib/template";
 import { fixFirst, headline, type Headline, type HeadlineKind } from "@/lib/verdict";
 
@@ -163,6 +173,64 @@ export function fixRows(summary: Summary, catalog: Catalog): FixRow[] {
   });
 }
 
+// ---- What it offers -------------------------------------------------------------
+
+export interface OfferItem {
+  key: DeclaredWay | "extensions";
+  label: string;
+  /** One plain sentence: what the file lists. */
+  text: string;
+  specText: string;
+  specUrl: string;
+}
+
+export interface OffersView {
+  /** One sentence on the version the file declares. */
+  versionText: string;
+  /** True for a 0.x file, which a 1.0 assistant won't use (spec 3.4). */
+  oldVersion: boolean;
+  versionSpecText: string;
+  versionSpecUrl: string;
+  /** The ways in the file lists, then its extensions when it lists any. */
+  items: OfferItem[];
+  /** Said instead of the list when the file lists no way in. */
+  noneText: string | null;
+}
+
+/**
+ * What the domain's poppy.json declares, for "What does it offer
+ * assistants?". Only when Ora recorded it and the verdict means a file was
+ * found (problems or working): a not set up, unreachable or not checked
+ * result has no file to describe. These are what the file says, not checks.
+ */
+export function offersView(summary: Summary, content: AuditContent = auditContent): OffersView | null {
+  const declared = summary.declared;
+  if (!declared || (summary.verdict !== "problems" && summary.verdict !== "working")) return null;
+  const t = content.offers;
+  const version = declared.protocol_version;
+  const oldVersion = isDraftVersion(version);
+  const versionText =
+    version === null ? t.version.none : fill(oldVersion ? t.version.old : t.version.current, { version });
+  const items: OfferItem[] = DECLARED_WAYS.filter((key) => declared[key]).map((key) => {
+    const item = t.items[key];
+    return { key, label: item.label, text: item.text, specText: item.specText, specUrl: item.href };
+  });
+  const wayCount = items.length;
+  if (declared.extensions.length > 0) {
+    const names = declared.extensions.map((name) => t.extensionNames[name]).join(", ");
+    const e = t.extensions;
+    items.push({ key: "extensions", label: e.label, text: fill(e.text, { names }), specText: e.specText, specUrl: e.href });
+  }
+  return {
+    versionText,
+    oldVersion,
+    versionSpecText: t.version.specText,
+    versionSpecUrl: t.version.href,
+    items,
+    noneText: wayCount === 0 ? t.none : null,
+  };
+}
+
 export interface ResultView {
   domain: string;
   headline: Headline;
@@ -187,6 +255,8 @@ export interface ResultView {
   /** The one line to Ora's agent-readiness audit, after "Working" only. */
   passingLine: boolean;
   checkAgain: CheckAgain;
+  /** What the domain's poppy.json declares, or null when there is nothing to show. */
+  offers: OffersView | null;
 }
 
 function fixFirstEmpty(kind: HeadlineKind, summary: Summary, content: AuditContent): string {
@@ -236,6 +306,7 @@ export function buildResultView(
     // Ora does not serve a result it could not check from its cache, so a
     // not_checked result can be checked again at once.
     checkAgain: summary.verdict === "not_checked" ? { available: true, availableAt: null } : checkAgain(summary.last_run, now),
+    offers: offersView(summary, content),
   };
 }
 

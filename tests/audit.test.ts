@@ -4,7 +4,7 @@ import { Children, createElement, isValidElement, type ReactElement, type ReactN
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TrackedLink, type TrackedLinkProps } from "@/components/analytics/tracked-link";
-import { NotChecked, PassingLine } from "@/components/audit/result";
+import { NotChecked, Offers, PassingLine } from "@/components/audit/result";
 import auditJson from "@/content/audit.json";
 import {
   auditContent,
@@ -17,13 +17,15 @@ import {
   formatRelative,
   imageCacheControl,
   imageCard,
+  offersView,
   resolveAuditParam,
 } from "@/lib/audit";
 import { verdictContent } from "@/lib/verdict";
 import { parseSummary } from "@/lib/ora/guards";
 import { fill } from "@/lib/template";
-import type { Summary } from "@/lib/ora/types";
+import type { Declared, Summary } from "@/lib/ora/types";
 import { fixtureCatalog } from "@/lib/rows";
+import { SPEC_ANCHORS } from "./spec-anchors";
 
 function summary(name: string): Summary {
   const parsed = parseSummary(JSON.parse(readFileSync(join(process.cwd(), "fixtures", name), "utf8")));
@@ -326,6 +328,118 @@ describe("What wasn't checked?", () => {
     const words = JSON.stringify(auditContent.notChecked);
     expect(words).not.toMatch(/Draft 0\.\d/);
     expect(words).not.toMatch(/\b[Pp]lanned\b/);
+  });
+});
+
+describe("What does it offer assistants?", () => {
+  const render = (fixture: Summary) =>
+    renderToStaticMarkup(createElement(Offers, { view: buildResultView(fixture, fixtureCatalog, LATER) }));
+  const withDeclared = (fixture: Summary, declared: Partial<Declared>): Summary => ({
+    ...structuredClone(fixture),
+    declared: { ...(optOut.declared as Declared), ...declared },
+  });
+
+  it("lists what the opt-out fixture's file declares, each with its spec section", () => {
+    const offers = buildResultView(optOut, fixtureCatalog, LATER).offers;
+    expect(offers?.versionText).toBe("Its file declares Poppy version 1.0.");
+    expect(offers?.oldVersion).toBe(false);
+    expect(offers?.versionSpecUrl).toBe("https://personalagentprotocol.org/docs/1.0/spec#versions");
+    expect(offers?.items.map((item) => [item.key, item.label, item.specText])).toEqual([
+      ["mcp", "MCP server", "spec 7"],
+      ["http_api", "HTTP API", "spec 7"],
+      ["company_agent", "Company agent", "spec 8"],
+      ["browsing", "Website", "spec 6"],
+      ["browser_join", "Browser join", "spec 6"],
+      ["extensions", "Extensions", "spec 3.3"],
+    ]);
+    expect(offers?.items.at(-1)?.text).toBe("It also lists these extensions: mediated sign-in.");
+    expect(offers?.noneText).toBeNull();
+  });
+
+  it("shows nothing when Ora recorded nothing", () => {
+    for (const fixture of [failing, timeout, receiver]) {
+      expect(fixture.declared, fixture.domain).toBeNull();
+      expect(buildResultView(fixture, fixtureCatalog, LATER).offers, fixture.domain).toBeNull();
+      expect(render(fixture), fixture.domain).toBe("");
+    }
+  });
+
+  it("shows nothing when the verdict means no file was found, even with a block", () => {
+    for (const fixture of [notSetUp, unreachable, notChecked]) {
+      expect(offersView(withDeclared(fixture, {})), fixture.domain).toBeNull();
+    }
+    expect(offersView({ ...withDeclared(failing, {}), verdict: "something_new" as Summary["verdict"] })).toBeNull();
+  });
+
+  it("shows the block for a problems result and for a working one", () => {
+    expect(offersView(withDeclared(failing, {}))).not.toBeNull();
+    expect(buildResultView(working, fixtureCatalog, LATER).offers).not.toBeNull();
+  });
+
+  it("flags a 0.x file in plain words", () => {
+    const offers = offersView(withDeclared(failing, { protocol_version: "0.3" }));
+    expect(offers?.oldVersion).toBe(true);
+    expect(offers?.versionText).toBe(
+      "Its file declares version 0.3, an older draft. An assistant built for 1.0 won't use this file.",
+    );
+    expect(render(withDeclared(failing, { protocol_version: "0.3" }))).toContain('data-old="true"');
+  });
+
+  it("says when the file gives no version an assistant can read", () => {
+    expect(offersView(withDeclared(failing, { protocol_version: null }))?.versionText).toBe(
+      auditContent.offers.version.none,
+    );
+  });
+
+  it("says so when the file lists no way in, and still lists its extensions", () => {
+    const none = {
+      mcp: false,
+      http_api: false,
+      company_agent: false,
+      browsing: false,
+      browser_join: false,
+      tasks: false,
+    };
+    const offers = offersView(withDeclared(failing, none));
+    expect(offers?.noneText).toBe(auditContent.offers.none);
+    expect(offers?.items.map((item) => item.key)).toEqual(["extensions"]);
+    expect(offersView(withDeclared(failing, { ...none, extensions: [] }))?.items).toEqual([]);
+    expect(offersView(withDeclared(failing, { ...none, tasks: true, extensions: [] }))?.items.map((item) => item.key)).toEqual(["tasks"]);
+  });
+
+  // Its place before What do I fix first? is checked in e2e/pages.spec.ts:
+  // the whole page needs the app router.
+  it("renders as a section that says these are declarations", () => {
+    const html = render(optOut);
+    expect(html).toContain('id="offers"');
+    expect(html).toContain(auditContent.offers.question);
+    expect(auditContent.offers.intro).toContain("the checks below say whether it does");
+    expect(html).toContain("the checks below say whether it does");
+    expect(html).toContain('href="https://personalagentprotocol.org/docs/1.0/spec#apis"');
+  });
+
+  it("links only spec sections that exist", () => {
+    const urls = [
+      auditContent.offers.version.href,
+      auditContent.offers.extensions.href,
+      ...Object.values(auditContent.offers.items).map((item) => item.href),
+    ];
+    for (const url of urls) {
+      const parsed = new URL(url);
+      expect(parsed.hostname, url).toBe("personalagentprotocol.org");
+      expect(SPEC_ANCHORS[parsed.pathname], url).toContain(parsed.hash.slice(1));
+    }
+  });
+
+  it("names every protocol extension", () => {
+    expect(Object.keys(auditContent.offers.extensionNames).sort()).toEqual([
+      "browser-control",
+      "disclosures",
+      "links",
+      "mediated-sign-in",
+      "operations",
+      "ucp",
+    ]);
   });
 });
 
