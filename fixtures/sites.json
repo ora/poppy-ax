@@ -7,11 +7,14 @@
       "declared": {
         "protocol_version": "1.0",
         "mcp": true,
-        "http_api": true,
-        "company_agent": true,
-        "browsing": true,
+        "openapi": true,
+        "conversation_protocols": [
+          "poppy"
+        ],
+        "website": true,
+        "web_disabled": false,
         "browser_join": true,
-        "tasks": false,
+        "task_coverage": false,
         "extensions": [
           "mediated-sign-in"
         ]

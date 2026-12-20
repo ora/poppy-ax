@@ -8,14 +8,13 @@
 
 import { normalizeDomain } from "@/lib/domain";
 import {
+  CONVERSATION_PROTOCOLS,
   DECLARED_EXTENSIONS,
-  DECLARED_WAYS,
   type Catalog,
   type CatalogRequest,
   type CatalogRow,
   type CountKey,
   type Declared,
-  type DeclaredExtension,
   type OutcomeCounts,
   type Row,
   type Site,
@@ -81,36 +80,52 @@ function outcomeCounts(value: unknown): OutcomeCounts | null {
   return counts;
 }
 
-/** A canonical "major.minor" version, such as "1.0" or "0.3" (spec 3.4). */
-const CANONICAL_VERSION = /^\d{1,3}\.\d{1,3}$/;
+/** A canonical "major.minor" version, such as "1.0" or "0.3", at most 9 characters (spec 3.1, 3.4). */
+const CANONICAL_VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+const MAX_VERSION_LENGTH = 9;
+
+/** The boolean fields of a `declared` block. */
+const DECLARED_FLAGS = ["mcp", "openapi", "website", "web_disabled", "browser_join", "task_coverage"] as const;
+
+/** The values of `list` that are in `allowed`, deduped and sorted. Anything else is dropped. */
+function knownNames<T extends string>(list: readonly unknown[], allowed: readonly T[]): T[] {
+  const known = new Set<T>();
+  for (const name of list) {
+    if ((allowed as readonly unknown[]).includes(name)) known.add(name as T);
+  }
+  return [...known].sort();
+}
 
 /**
  * What a poppy.json declares, as ORA_API.md documents `declared`, or null.
  * Optional: a missing or malformed block is null, and never rejects the
- * summary or list around it. Every way in must be a real boolean. A version
- * that is not canonical reads as null, and extensions keep only the
- * protocol's own names, deduped and sorted. A browser join counts only with
- * browsing, as the contract defines it.
+ * summary or list around it. Every flag must be a real boolean and both
+ * lists real arrays. A version that is not canonical reads as null; the
+ * lists keep only the names the contract allows, deduped and sorted. A
+ * browser join counts only with a website that is not disabled, as the
+ * contract defines it.
  */
 export function parseDeclared(value: unknown): Declared | null {
   if (!isObject(value)) return null;
-  const { protocol_version: version, extensions } = value;
-  if (!isStringOrNull(version) || !Array.isArray(extensions)) return null;
-  const ways = {} as Record<(typeof DECLARED_WAYS)[number], boolean>;
-  for (const key of DECLARED_WAYS) {
+  const { protocol_version: version, conversation_protocols: protocols, extensions } = value;
+  if (!isStringOrNull(version) || !Array.isArray(protocols) || !Array.isArray(extensions)) return null;
+  const flags = {} as Record<(typeof DECLARED_FLAGS)[number], boolean>;
+  for (const key of DECLARED_FLAGS) {
     const flag = value[key];
     if (typeof flag !== "boolean") return null;
-    ways[key] = flag;
+    flags[key] = flag;
   }
-  const known = new Set<DeclaredExtension>();
-  for (const name of extensions) {
-    if ((DECLARED_EXTENSIONS as readonly unknown[]).includes(name)) known.add(name as DeclaredExtension);
-  }
+  const canonical = version !== null && version.length <= MAX_VERSION_LENGTH && CANONICAL_VERSION.test(version);
   return {
-    protocol_version: version !== null && CANONICAL_VERSION.test(version) ? version : null,
-    ...ways,
-    browser_join: ways.browsing && ways.browser_join,
-    extensions: [...known].sort(),
+    protocol_version: canonical ? version : null,
+    mcp: flags.mcp,
+    openapi: flags.openapi,
+    conversation_protocols: knownNames(protocols, CONVERSATION_PROTOCOLS),
+    website: flags.website,
+    web_disabled: flags.web_disabled,
+    browser_join: flags.browser_join && flags.website && !flags.web_disabled,
+    task_coverage: flags.task_coverage,
+    extensions: knownNames(extensions, DECLARED_EXTENSIONS),
   };
 }
 

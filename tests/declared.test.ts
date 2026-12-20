@@ -18,11 +18,12 @@ function without(value: Record<string, unknown>, key: string): Record<string, un
 const VALID = {
   protocol_version: "1.0",
   mcp: true,
-  http_api: false,
-  company_agent: true,
-  browsing: true,
-  browser_join: false,
-  tasks: true,
+  openapi: false,
+  conversation_protocols: ["poppy", "ucp"],
+  website: true,
+  web_disabled: false,
+  browser_join: true,
+  task_coverage: true,
   extensions: ["operations", "ucp"],
 };
 
@@ -39,28 +40,51 @@ describe("parseDeclared", () => {
   it.each([
     ["a string", "yes"],
     ["an array", [VALID]],
-    ["a way in that is not a real boolean", { ...VALID, mcp: "true" }],
-    ["a way in sent as a number", { ...VALID, tasks: 1 }],
-    ["a missing way in", without(VALID, "browsing")],
+    ["a flag that is not a real boolean", { ...VALID, mcp: "true" }],
+    ["a flag sent as a number", { ...VALID, task_coverage: 1 }],
+    ["a missing flag", without(VALID, "web_disabled")],
     ["a version that is not a string", { ...VALID, protocol_version: 1 }],
+    ["conversation protocols that are not a list", { ...VALID, conversation_protocols: "poppy" }],
+    ["missing conversation protocols", without(VALID, "conversation_protocols")],
     ["extensions that are not a list", { ...VALID, extensions: "ucp" }],
     ["missing extensions", without(VALID, "extensions")],
+    // The shape before the protocol review: its fields are not read as the new ones.
+    [
+      "the old shape",
+      {
+        protocol_version: "1.0",
+        mcp: true,
+        http_api: true,
+        company_agent: true,
+        browsing: true,
+        browser_join: false,
+        tasks: true,
+        extensions: [],
+      },
+    ],
   ])("reads %s as null", (_name, value) => {
     expect(parseDeclared(value)).toBeNull();
   });
 
-  it.each(["1", "1.0.0", "v1.0", "1.0-draft", " 1.0", "1234.0", "", "0.x"])(
+  it.each(["1", "1.0.0", "v1.0", "1.0-draft", " 1.0", "01.0", "1.00", "1234.12345", "", "0.x"])(
     "reads the version %j as null and keeps the rest",
     (version) => {
       expect(parseDeclared({ ...VALID, protocol_version: version })).toEqual({ ...VALID, protocol_version: null });
     },
   );
 
-  it("keeps canonical versions, 0.x drafts included", () => {
-    for (const version of ["0.1", "0.3", "1.0", "1.12", "999.999"]) {
+  it("keeps canonical versions of at most 9 characters, 0.x drafts included", () => {
+    for (const version of ["0.1", "0.3", "1.0", "1.12", "1234.1234"]) {
       expect(parseDeclared({ ...VALID, protocol_version: version })?.protocol_version).toBe(version);
     }
+    expect(parseDeclared({ ...VALID, protocol_version: "12345.1234" })?.protocol_version).toBeNull();
     expect(parseDeclared({ ...VALID, protocol_version: null })?.protocol_version).toBeNull();
+  });
+
+  it("keeps only poppy and ucp conversation protocols, deduped and sorted", () => {
+    const parsed = parseDeclared({ ...VALID, conversation_protocols: ["ucp", "a2a", "poppy", "ucp", 3, { name: "poppy" }] });
+    expect(parsed?.conversation_protocols).toEqual(["poppy", "ucp"]);
+    expect(parseDeclared({ ...VALID, conversation_protocols: [] })?.conversation_protocols).toEqual([]);
   });
 
   it("drops unknown extension names and anything that is not a name, then dedupes and sorts", () => {
@@ -83,12 +107,10 @@ describe("parseDeclared", () => {
     ]);
   });
 
-  it("counts a browser join only with browsing", () => {
-    expect(parseDeclared({ ...VALID, browsing: false, browser_join: true })).toMatchObject({
-      browsing: false,
-      browser_join: false,
-    });
-    expect(parseDeclared({ ...VALID, browsing: true, browser_join: true })?.browser_join).toBe(true);
+  it("counts a browser join only with a website that is not disabled", () => {
+    expect(parseDeclared({ ...VALID, web_disabled: true })).toMatchObject({ web_disabled: true, browser_join: false });
+    expect(parseDeclared({ ...VALID, website: false })).toMatchObject({ website: false, browser_join: false });
+    expect(parseDeclared(VALID)?.browser_join).toBe(true);
   });
 
   it("drops fields the contract does not list", () => {
@@ -103,11 +125,12 @@ describe("declared on the summary", () => {
     expect(parseSummary(body)?.declared).toEqual({
       protocol_version: "1.0",
       mcp: true,
-      http_api: true,
-      company_agent: true,
-      browsing: true,
+      openapi: true,
+      conversation_protocols: ["poppy"],
+      website: true,
+      web_disabled: false,
       browser_join: true,
-      tasks: false,
+      task_coverage: false,
       extensions: ["mediated-sign-in"],
     });
   });

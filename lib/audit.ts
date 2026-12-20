@@ -10,7 +10,7 @@ import {
   type SummaryResult,
 } from "@/lib/ora/types";
 import { rowContent } from "@/lib/rows";
-import { isDraftVersion } from "@/lib/sites";
+import { declaredWays, isDraftVersion } from "@/lib/sites";
 import { fill } from "@/lib/template";
 import { fixFirst, headline, type Headline, type HeadlineKind } from "@/lib/verdict";
 
@@ -176,7 +176,7 @@ export function fixRows(summary: Summary, catalog: Catalog): FixRow[] {
 // ---- What it offers -------------------------------------------------------------
 
 export interface OfferItem {
-  key: DeclaredWay | "extensions";
+  key: DeclaredWay | "web_disabled" | "extensions";
   label: string;
   /** One plain sentence: what the file lists. */
   text: string;
@@ -191,7 +191,7 @@ export interface OffersView {
   oldVersion: boolean;
   versionSpecText: string;
   versionSpecUrl: string;
-  /** The ways in the file lists, then its extensions when it lists any. */
+  /** The ways in the file lists (a disabled website in the website's place), then its extensions when it lists any. */
   items: OfferItem[];
   /** Said instead of the list when the file lists no way in. */
   noneText: string | null;
@@ -211,11 +211,22 @@ export function offersView(summary: Summary, content: AuditContent = auditConten
   const oldVersion = isDraftVersion(version);
   const versionText =
     version === null ? t.version.none : fill(oldVersion ? t.version.old : t.version.current, { version });
-  const items: OfferItem[] = DECLARED_WAYS.filter((key) => declared[key]).map((key) => {
+  const ways = declaredWays(declared);
+  const protocols = declared.conversation_protocols.map((name) => t.conversationNames[name]).join(t.conversationJoin);
+  const items: OfferItem[] = [];
+  for (const key of DECLARED_WAYS) {
+    // A website the file disables is said in its place: it asks assistants
+    // not to browse. A file with no web object says nothing about browsing.
+    if (key === "website" && declared.web_disabled) {
+      const w = t.webDisabled;
+      items.push({ key: "web_disabled", label: w.label, text: w.text, specText: w.specText, specUrl: w.href });
+      continue;
+    }
+    if (!ways.includes(key)) continue;
     const item = t.items[key];
-    return { key, label: item.label, text: item.text, specText: item.specText, specUrl: item.href };
-  });
-  const wayCount = items.length;
+    const text = key === "company_agent" ? fill(item.text, { protocols }) : item.text;
+    items.push({ key, label: item.label, text, specText: item.specText, specUrl: item.href });
+  }
   if (declared.extensions.length > 0) {
     const names = declared.extensions.map((name) => t.extensionNames[name]).join(", ");
     const e = t.extensions;
@@ -227,7 +238,7 @@ export function offersView(summary: Summary, content: AuditContent = auditConten
     versionSpecText: t.version.specText,
     versionSpecUrl: t.version.href,
     items,
-    noneText: wayCount === 0 ? t.none : null,
+    noneText: ways.length === 0 ? t.none : null,
   };
 }
 

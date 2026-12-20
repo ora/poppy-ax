@@ -22,11 +22,12 @@ const t = content.pages.sites;
 const NOTHING: Declared = {
   protocol_version: "1.0",
   mcp: false,
-  http_api: false,
-  company_agent: false,
-  browsing: false,
+  openapi: false,
+  conversation_protocols: [],
+  website: false,
+  web_disabled: false,
   browser_join: false,
-  tasks: false,
+  task_coverage: false,
   extensions: [],
 };
 
@@ -48,13 +49,14 @@ describe("buildSiteRows", () => {
           oldVersion: false,
           ways: [
             { key: "mcp", label: "MCP" },
-            { key: "http_api", label: "HTTP API" },
+            { key: "openapi", label: "HTTP API (OpenAPI)" },
             { key: "company_agent", label: "Company agent" },
-            { key: "browsing", label: "Website" },
+            { key: "website", label: "Website" },
             { key: "browser_join", label: "Browser join" },
           ],
+          webDisabledText: null,
         },
-        wayKeys: ["mcp", "http_api", "company_agent", "browsing", "browser_join"],
+        wayKeys: ["mcp", "openapi", "company_agent", "website", "browser_join"],
       },
       {
         domain: "poppy-receiver.roundtrip.workers.dev",
@@ -83,7 +85,7 @@ describe("buildSiteRows", () => {
 
   it("flags a 0.x file in plain words, and says when a file gives no valid version", () => {
     const [draft, unknown, none] = buildSiteRows([
-      site("draft.test", { protocol_version: "0.3", browsing: true }),
+      site("draft.test", { protocol_version: "0.3", website: true }),
       site("unknown.test", { protocol_version: null }),
       site("none.test", {}),
     ]);
@@ -91,10 +93,34 @@ describe("buildSiteRows", () => {
       kind: "recorded",
       versionText: "Version 0.3",
       oldVersion: true,
-      ways: [{ key: "browsing", label: "Website" }],
+      ways: [{ key: "website", label: "Website" }],
+      webDisabledText: null,
     });
     expect(unknown?.declared).toMatchObject({ versionText: t.noVersion, oldVersion: false });
     expect(none?.declared).toMatchObject({ versionText: "Version 1.0", oldVersion: false, ways: [] });
+  });
+});
+
+describe("what a row says about browsing", () => {
+  it("says a file that disables its website asks assistants not to browse, and lists no website", () => {
+    const [disabled, none] = buildSiteRows([
+      site("disabled.test", { website: true, web_disabled: true, openapi: true }),
+      site("none.test", { website: false, mcp: true }),
+    ]);
+    expect(disabled?.declared).toMatchObject({
+      webDisabledText: t.webDisabled,
+      ways: [{ key: "openapi", label: "HTTP API (OpenAPI)" }],
+    });
+    // No web object says nothing about browsing: assistants may still browse as visitors.
+    expect(none?.declared).toMatchObject({ webDisabledText: null, ways: [{ key: "mcp", label: "MCP" }] });
+  });
+
+  it("counts a company agent for either conversation protocol", () => {
+    const rows = buildSiteRows([
+      site("poppy.test", { conversation_protocols: ["poppy"] }),
+      site("ucp.test", { conversation_protocols: ["ucp"] }),
+    ]);
+    expect(rows.map((row) => row.wayKeys)).toEqual([["company_agent"], ["company_agent"]]);
   });
 });
 
@@ -119,10 +145,12 @@ describe("parseSitesFilter", () => {
     expect(parseSitesFilter({ q: "", cap: "" })).toEqual({ q: "", cap: null });
     expect(parseSitesFilter({ cap: "extensions" })).toEqual({ q: "", cap: null });
     expect(parseSitesFilter({ cap: "MCP" })).toEqual({ q: "", cap: null });
+    // The names before the protocol review are not read as the new ones.
+    for (const old of ["http_api", "browsing", "tasks"]) expect(parseSitesFilter({ cap: old })).toEqual({ q: "", cap: null });
   });
 
   it("takes the first value of a repeated parameter", () => {
-    expect(parseSitesFilter({ q: ["one", "two"], cap: ["tasks", "mcp"] })).toEqual({ q: "one", cap: "tasks" });
+    expect(parseSitesFilter({ q: ["one", "two"], cap: ["task_coverage", "mcp"] })).toEqual({ q: "one", cap: "task_coverage" });
   });
 
   it("caps the search at the longest a domain can be", () => {
@@ -132,8 +160,8 @@ describe("parseSitesFilter", () => {
 
 describe("filterSiteRows", () => {
   const rows = buildSiteRows([
-    site("shop.example.com", { mcp: true, browsing: true }),
-    site("bank.example.org", { http_api: true, tasks: true }),
+    site("shop.example.com", { mcp: true, website: true, conversation_protocols: ["ucp"] }),
+    site("bank.example.org", { openapi: true, task_coverage: true, website: true, web_disabled: true }),
     site("unknown.example.net", null),
   ]);
   const domains = (filter: Parameters<typeof filterSiteRows>[1]) => filterSiteRows(rows, filter).map((row) => row.domain);
@@ -146,13 +174,19 @@ describe("filterSiteRows", () => {
 
   it("keeps the rows whose file lists the way in, never a row with nothing recorded", () => {
     expect(domains({ q: "", cap: "mcp" })).toEqual(["shop.example.com"]);
-    expect(domains({ q: "", cap: "tasks" })).toEqual(["bank.example.org"]);
-    expect(domains({ q: "", cap: "company_agent" })).toEqual([]);
+    expect(domains({ q: "", cap: "task_coverage" })).toEqual(["bank.example.org"]);
+    expect(domains({ q: "", cap: "openapi" })).toEqual(["bank.example.org"]);
+    expect(domains({ q: "", cap: "company_agent" })).toEqual(["shop.example.com"]);
+    expect(domains({ q: "", cap: "browser_join" })).toEqual([]);
+  });
+
+  it("never counts a website the file disables as a way in", () => {
+    expect(domains({ q: "", cap: "website" })).toEqual(["shop.example.com"]);
   });
 
   it("needs both when both are set", () => {
-    expect(domains({ q: "shop", cap: "browsing" })).toEqual(["shop.example.com"]);
-    expect(domains({ q: "shop", cap: "tasks" })).toEqual([]);
+    expect(domains({ q: "shop", cap: "website" })).toEqual(["shop.example.com"]);
+    expect(domains({ q: "shop", cap: "task_coverage" })).toEqual([]);
   });
 
   it("keeps everything with no filter", () => {
@@ -198,11 +232,11 @@ describe("the sites page words", () => {
   it("names every way in, in plain words, and has no em dashes", () => {
     expect(t.ways).toEqual({
       mcp: "MCP",
-      http_api: "HTTP API",
+      openapi: "HTTP API (OpenAPI)",
       company_agent: "Company agent",
-      browsing: "Website",
+      website: "Website",
       browser_join: "Browser join",
-      tasks: "Tasks",
+      task_coverage: "Task list",
     });
     expect(JSON.stringify(t)).not.toContain(String.fromCharCode(0x2014));
   });

@@ -107,12 +107,13 @@
       "waysLabel": "What its file lists",
       "ways": {
         "mcp": "MCP",
-        "http_api": "HTTP API",
+        "openapi": "HTTP API (OpenAPI)",
         "company_agent": "Company agent",
-        "browsing": "Website",
+        "website": "Website",
         "browser_join": "Browser join",
-        "tasks": "Tasks"
+        "task_coverage": "Task list"
       },
+      "webDisabled": "Asks assistants not to browse its website",
       "version": "Version {version}",
       "noVersion": "No valid version",
       "oldVersion": "An older draft. An assistant built for 1.0 won't use this file.",

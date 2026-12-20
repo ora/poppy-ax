@@ -71,6 +71,7 @@ function Declared({ row }: { row: SiteRow }) {
         {declared.versionText}
         {declared.oldVersion && <span className="sites__old"> {page.oldVersion}</span>}
       </p>
+      {declared.webDisabledText && <p className="sites__muted">{declared.webDisabledText}</p>}
       {declared.ways.length === 0 ? (
         <p className="sites__muted">{page.noWays}</p>
       ) : (

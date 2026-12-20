@@ -223,7 +223,14 @@ test.describe("result pages", () => {
     await expect(offers).toContainText("the checks below say whether it does");
     await expect(offers).toContainText("Its file declares Poppy version 1.0.");
     const items = offers.locator(".offers__label");
-    await expect(items).toHaveText(["MCP server", "HTTP API", "Company agent", "Website", "Browser join", "Extensions"]);
+    await expect(items).toHaveText([
+      "MCP server",
+      "HTTP API (OpenAPI)",
+      "Company agent",
+      "Website",
+      "Browser join",
+      "Extensions",
+    ]);
     await expect(offers.getByRole("link", { name: "spec 8" })).toHaveAttribute(
       "href",
       "https://personalagentprotocol.org/docs/1.0/spec#conversations",
@@ -372,7 +379,7 @@ test.describe("setup and sites", () => {
     await expect(declared.locator(".sites__version")).toHaveText("Version 1.0");
     await expect(declared.getByRole("list", { name: "What its file lists" }).getByRole("listitem")).toHaveText([
       "MCP",
-      "HTTP API",
+      "HTTP API (OpenAPI)",
       "Company agent",
       "Website",
       "Browser join",

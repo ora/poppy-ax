@@ -346,14 +346,49 @@ describe("What does it offer assistants?", () => {
     expect(offers?.versionSpecUrl).toBe("https://personalagentprotocol.org/docs/1.0/spec#versions");
     expect(offers?.items.map((item) => [item.key, item.label, item.specText])).toEqual([
       ["mcp", "MCP server", "spec 7"],
-      ["http_api", "HTTP API", "spec 7"],
+      ["openapi", "HTTP API (OpenAPI)", "spec 7"],
       ["company_agent", "Company agent", "spec 8"],
-      ["browsing", "Website", "spec 6"],
+      ["website", "Website", "spec 6"],
       ["browser_join", "Browser join", "spec 6"],
       ["extensions", "Extensions", "spec 3.3"],
     ]);
+    expect(offers?.items.find((item) => item.key === "company_agent")?.text).toBe(
+      "It lists its own AI agent, which an assistant can talk with through a Poppy conversation.",
+    );
     expect(offers?.items.at(-1)?.text).toBe("It also lists these extensions: mediated sign-in.");
     expect(offers?.noneText).toBeNull();
+  });
+
+  it("names each conversation protocol the company agent speaks", () => {
+    const agent = (protocols: Declared["conversation_protocols"]) =>
+      offersView(withDeclared(failing, { conversation_protocols: protocols }))?.items.find(
+        (item) => item.key === "company_agent",
+      )?.text;
+    expect(agent(["ucp"])).toBe("It lists its own AI agent, which an assistant can talk with through UCP Ask.");
+    expect(agent(["poppy", "ucp"])).toBe(
+      "It lists its own AI agent, which an assistant can talk with through a Poppy conversation or UCP Ask.",
+    );
+    expect(agent([])).toBeUndefined();
+  });
+
+  it("says a disabled website asks assistants not to browse, in the website's place", () => {
+    const offers = offersView(withDeclared(failing, { web_disabled: true, browser_join: false }));
+    const keys = offers?.items.map((item) => item.key);
+    expect(keys).toEqual(["mcp", "openapi", "company_agent", "web_disabled", "extensions"]);
+    expect(offers?.items[3]?.text).toBe(auditContent.offers.webDisabled.text);
+  });
+
+  it("says nothing about browsing when the file lists no web object", () => {
+    const offers = offersView(withDeclared(failing, { website: false, browser_join: false }));
+    expect(offers?.items.map((item) => item.key)).toEqual(["mcp", "openapi", "company_agent", "extensions"]);
+    expect(JSON.stringify(offers)).not.toMatch(/not to (use a browser|browse)/);
+  });
+
+  it("words the task list as what it leaves out, never as tasks it offers", () => {
+    const offers = offersView(withDeclared(failing, { task_coverage: true }));
+    const text = offers?.items.find((item) => item.key === "task_coverage")?.text;
+    expect(text).toBe(auditContent.offers.items.task_coverage.text);
+    expect(text).toContain("which tasks it doesn't offer");
   });
 
   it("shows nothing when Ora recorded nothing", () => {
@@ -394,17 +429,20 @@ describe("What does it offer assistants?", () => {
   it("says so when the file lists no way in, and still lists its extensions", () => {
     const none = {
       mcp: false,
-      http_api: false,
-      company_agent: false,
-      browsing: false,
+      openapi: false,
+      conversation_protocols: [],
+      website: false,
+      web_disabled: false,
       browser_join: false,
-      tasks: false,
+      task_coverage: false,
     };
     const offers = offersView(withDeclared(failing, none));
     expect(offers?.noneText).toBe(auditContent.offers.none);
     expect(offers?.items.map((item) => item.key)).toEqual(["extensions"]);
     expect(offersView(withDeclared(failing, { ...none, extensions: [] }))?.items).toEqual([]);
-    expect(offersView(withDeclared(failing, { ...none, tasks: true, extensions: [] }))?.items.map((item) => item.key)).toEqual(["tasks"]);
+    expect(offersView(withDeclared(failing, { ...none, task_coverage: true, extensions: [] }))?.items.map((item) => item.key)).toEqual([
+      "task_coverage",
+    ]);
   });
 
   // Its place before What do I fix first? is checked in e2e/pages.spec.ts:
@@ -422,6 +460,7 @@ describe("What does it offer assistants?", () => {
     const urls = [
       auditContent.offers.version.href,
       auditContent.offers.extensions.href,
+      auditContent.offers.webDisabled.href,
       ...Object.values(auditContent.offers.items).map((item) => item.href),
     ];
     for (const url of urls) {

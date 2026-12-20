@@ -193,27 +193,31 @@ It is `null` when no scan recorded it yet, or when Ora found no usable `poppy.js
 {
   "protocol_version": "1.0",
   "mcp": true,
-  "http_api": false,
-  "company_agent": true,
-  "browsing": true,
+  "openapi": false,
+  "conversation_protocols": ["poppy", "ucp"],
+  "website": true,
+  "web_disabled": false,
   "browser_join": false,
-  "tasks": true,
+  "task_coverage": true,
   "extensions": ["operations", "ucp"]
 }
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `protocol_version` | The file's `protocol_version`, only when it is a canonical `major.minor` such as `"1.0"` or `"0.3"`; otherwise `null`. A 1.0 assistant uses no 0.x file ([spec 3.4](https://personalagentprotocol.org/docs/1.0/spec#versions)). |
-| `mcp` | `apis` lists an entry of type `mcp` with a `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
-| `http_api` | `apis` lists an entry of type `openapi` with a `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
-| `company_agent` | `agent.protocols` lists a `poppy` conversation endpoint ([spec 8](https://personalagentprotocol.org/docs/1.0/spec#conversations)). |
-| `browsing` | The file has a `web` object and does not set `web.disabled` to `true` ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). |
-| `browser_join` | `browsing`, and `web.browser_session_endpoint` is listed ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). |
-| `tasks` | `tasks.endpoint` is listed ([spec 9](https://personalagentprotocol.org/docs/1.0/spec#task-coverage)). |
-| `extensions` | The protocol's own extension names the file lists, sorted: only `operations`, `mediated-sign-in`, `links`, `disclosures`, `ucp` and `browser-control`. |
+| `protocol_version` | The file's `protocol_version`, only when it is a canonical `major.minor` of at most 9 characters, such as `"1.0"` or `"0.3"` ([spec 3.1](https://personalagentprotocol.org/docs/1.0/spec#fields)); otherwise `null`. A 1.0 assistant uses no 0.x file ([spec 3.4](https://personalagentprotocol.org/docs/1.0/spec#versions)). |
+| `mcp` | `apis` has an entry of type `mcp` with an https `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
+| `openapi` | `apis` has an entry of type `openapi` with an https `url` ([spec 7](https://personalagentprotocol.org/docs/1.0/spec#apis)). |
+| `conversation_protocols` | The conversation protocols `agent.protocols` lists with an https endpoint, sorted: only `poppy` ([spec 8](https://personalagentprotocol.org/docs/1.0/spec#conversations)) and `ucp` (UCP Ask, [UCP extension section 5](https://personalagentprotocol.org/docs/1.0/extensions/ucp#conversations)). Any entry means the site has its own agent. |
+| `website` | The file lists a `web` object ([spec 3.1](https://personalagentprotocol.org/docs/1.0/spec#fields)). `false` does not mean browsing is refused: assistants may browse any website as ordinary visitors. |
+| `web_disabled` | `web.disabled` is `true`: the site asks assistants not to browse it ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). Only this field means that. |
+| `browser_join` | The website is not disabled, and `web.browser_session_endpoint` is an https address ([spec 6](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)). |
+| `task_coverage` | `tasks.endpoint` is an https address ([spec 9](https://personalagentprotocol.org/docs/1.0/spec#task-coverage)). It answers with the tasks the company chose not to offer, its skills and where to send feedback, so it is not a list of tasks the site offers. |
+| `extensions` | The protocol's own extension names the file lists with a usable version entry (`operations` version `"3"`, the others `"1"`), sorted: only `operations`, `mediated-sign-in`, `links`, `disclosures`, `ucp` and `browser-control`. |
 
-poppy.ax checks the block in `lib/ora/guards.ts` and never rejects a summary or a list because of it. A block that is not an object, has a way in that is not a real boolean, a `protocol_version` that is neither a string nor `null`, or `extensions` that is not a list, reads as `null`. A `protocol_version` string that is not canonical reads as `null`, any other extension name is dropped, the list is deduped and sorted, and `browser_join` counts only when `browsing` is `true`.
+poppy.ax checks the block in `lib/ora/guards.ts` and never rejects a summary or a list because of it. A block that is not an object, has a flag that is not a real boolean, a `protocol_version` that is neither a string nor `null`, or a `conversation_protocols` or `extensions` that is not a list, reads as `null`. A `protocol_version` string that is not canonical reads as `null`, names the contract does not list are dropped from both lists, each list is deduped and sorted, and `browser_join` counts only when `website` is `true` and `web_disabled` is `false`.
+
+The pages show the ways in as: MCP, HTTP API (OpenAPI), company agent (any conversation protocol), website (`website` and not `web_disabled`), browser join and task list. A file with `web_disabled` is shown as asking assistants not to browse; a file with no `web` object says nothing about browsing.
 
 ## Verdicts
 

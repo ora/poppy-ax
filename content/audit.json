@@ -79,21 +79,21 @@
         "specText": "spec 7",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#apis"
       },
-      "http_api": {
-        "label": "HTTP API",
+      "openapi": {
+        "label": "HTTP API (OpenAPI)",
         "text": "It lists an HTTP API, described in an OpenAPI file, that assistants can call.",
         "specText": "spec 7",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#apis"
       },
       "company_agent": {
         "label": "Company agent",
-        "text": "It lists its own AI agent, which an assistant can talk with in a Poppy conversation.",
+        "text": "It lists its own AI agent, which an assistant can talk with through {protocols}.",
         "specText": "spec 8",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#conversations"
       },
-      "browsing": {
+      "website": {
         "label": "Website",
-        "text": "It lets assistants use its website in a browser.",
+        "text": "It lists its website for assistants to use in a browser.",
         "specText": "spec 6",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
       },
@@ -103,13 +103,24 @@
         "specText": "spec 6",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
       },
-      "tasks": {
-        "label": "Tasks",
-        "text": "It lists an address where assistants learn which tasks it leaves out, and where to send feedback.",
+      "task_coverage": {
+        "label": "Task list",
+        "text": "It lists an address that says which tasks it doesn't offer to assistants, and where to send feedback.",
         "specText": "spec 9",
         "href": "https://personalagentprotocol.org/docs/1.0/spec#task-coverage"
       }
     },
+    "webDisabled": {
+      "label": "Website",
+      "text": "It asks assistants not to use a browser on its website, and to use its own agent or APIs instead.",
+      "specText": "spec 6",
+      "href": "https://personalagentprotocol.org/docs/1.0/spec#web-browsing"
+    },
+    "conversationNames": {
+      "poppy": "a Poppy conversation",
+      "ucp": "UCP Ask"
+    },
+    "conversationJoin": " or ",
     "extensions": {
       "label": "Extensions",
       "text": "It also lists these extensions: {names}.",
@@ -124,7 +135,7 @@
       "operations": "operations",
       "ucp": "UCP"
     },
-    "none": "Its file lists no MCP server, HTTP API, company agent, website or tasks address."
+    "none": "Its file lists no MCP server, HTTP API, company agent, website or task list."
   },
   "fixFirst": {
     "question": "What do I fix first?",

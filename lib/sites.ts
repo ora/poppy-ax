@@ -15,6 +15,8 @@ export type SiteDeclared =
       oldVersion: boolean;
       /** The ways in the file lists, as short labels, in DECLARED_WAYS order. */
       ways: Array<{ key: DeclaredWay; label: string }>;
+      /** Said when the file sets `web.disabled`: it asks assistants not to browse (spec 6). Null otherwise. */
+      webDisabledText: string | null;
     };
 
 export interface SiteRow {
@@ -77,9 +79,26 @@ export function isDraftVersion(version: string | null): boolean {
   return version !== null && version.startsWith("0.");
 }
 
+/**
+ * Whether a declared block lists one way in. A company agent is any
+ * conversation protocol. The website counts when the file lists `web` and
+ * does not disable it: a disabled website asks assistants not to browse, so
+ * it is no way in (pages say so separately).
+ */
+function hasWay(declared: Declared, way: DeclaredWay): boolean {
+  switch (way) {
+    case "company_agent":
+      return declared.conversation_protocols.length > 0;
+    case "website":
+      return declared.website && !declared.web_disabled;
+    default:
+      return declared[way];
+  }
+}
+
 /** The ways in a declared block lists, in the order the pages show them. */
 export function declaredWays(declared: Declared | null): DeclaredWay[] {
-  return declared ? DECLARED_WAYS.filter((key) => declared[key]) : [];
+  return declared ? DECLARED_WAYS.filter((way) => hasWay(declared, way)) : [];
 }
 
 function siteDeclared(declared: Declared | null, t: SitesContent): SiteDeclared {
@@ -90,6 +109,7 @@ function siteDeclared(declared: Declared | null, t: SitesContent): SiteDeclared 
     versionText: version === null ? t.noVersion : fill(t.version, { version }),
     oldVersion: isDraftVersion(version),
     ways: declaredWays(declared).map((key) => ({ key, label: t.ways[key] })),
+    webDisabledText: declared.web_disabled ? t.webDisabled : null,
   };
 }
 
